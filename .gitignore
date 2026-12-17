@@ -1,22 +1,35 @@
+# Environment & Secrets
 .env
-documents
-modules/train_data2.jsonl
-modules
-modules/utilizer.py
-.idea
-.venv
-logs/app.log
-logs
-__pycache__/**
-**/__pycache__/**
-**/**/__pycache__/**
-.ipynb_checkpoints/**
-modules/trash
-modules/trash/vibe_coders_project
+.env.*
+!.env.example
 config_test.yaml
-tests/test_remote.py
-ragas-eval-sys
-datasets
-config_rus.yaml
-tests/triplet_graph.graphml
-triplet_graph.graphml
+
+# Virtual Environments
+.venv/
+venv/
+env/
+
+# Python Bytecode & Caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# Logs & Databases
+logs/
+*.log
+*.sqlite3
+
+# IDE & OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Project Specific
+documents/

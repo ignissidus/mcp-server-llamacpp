@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "llama-tools"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "scion-sdk",
+    "fastmcp",
+]
+
+[tool.setuptools.packages.find]
+include = ["llama_connector*"]
+
+[project.entry-points."scion_sdk.connector"]
+llama = "llama_connector:connector"
