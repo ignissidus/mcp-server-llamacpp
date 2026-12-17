@@ -23,6 +23,13 @@ RAW_TOOL_CALL_RE = re.compile(
     re.DOTALL,
 )
 
+# Gemma-4 delimits string argument values with <|...|> tokens:
+#   call:read_file{path:<|"|>C:\some\path<|"|>}
+GEMMA_STRING_RE = re.compile(
+    r'([A-Za-z_][\w.\-]*)\s*:\s*(?:<\|"\|>(?P<s>.*?)<\|"\|>|(?P<b>[^,}]+))',
+    re.DOTALL,
+)
+
 DEFAULT_TOOLS_MCP_URL = "http://127.0.0.1:8880/mcp"
 
 # Safety cap so a confused small model cannot generate forever on CPU.
@@ -112,10 +119,10 @@ class Subagent:
     def _safe_args(cls, raw: Optional[str]) -> Dict[str, Any]:
         """
         Parse tool-call arguments tolerantly. Small models emit pseudo-JSON:
-          {"path": "x"}          strict JSON
-          {path: "x"}            unquoted keys
-          {path: x}              unquoted values
-          {'path': 'x'}          python-style quotes
+          {"path": "x"}                     strict JSON
+          {'path': 'x'}                     python-style quotes
+          {path: "x"} / {path: x}           unquoted keys/values
+          {path:<|"|>x<|"|>}                Gemma-4 <|...|> string markers
         """
         raw = (raw or "").strip()
         if not raw or raw == "{}":
@@ -137,7 +144,19 @@ class Subagent:
         except (ValueError, SyntaxError):
             pass
 
-        # 3. Quote unquoted keys, then retry JSON
+        # 3. Gemma-4 style: string values wrapped in <|...|> markers.
+        if "<|" in raw:
+            out: Dict[str, Any] = {}
+            for match in GEMMA_STRING_RE.finditer(raw):
+                key = match.group(1)
+                if match.group("s") is not None:
+                    out[key] = match.group("s")
+                else:
+                    out[key] = cls._coerce((match.group("b") or "").strip())
+            if out:
+                return out
+
+        # 4. Quote unquoted keys, then retry JSON
         fixed = re.sub(r'([{\[,]\s*)([A-Za-z_][\w.\-]*)\s*:', r'\1"\2":', raw)
         try:
             value = json.loads(fixed)
@@ -146,8 +165,8 @@ class Subagent:
         except json.JSONDecodeError:
             pass
 
-        # 4. Last resort: scan key: value pairs
-        out: Dict[str, Any] = {}
+        # 5. Last resort: scan plain key: value pairs
+        out = {}
         pattern = re.compile(
             r'([A-Za-z_][\w.\-]*)\s*:\s*'
             r"(?:\"([^\"]*)\"|'([^']*)'|([^,}\"]+))"
